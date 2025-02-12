@@ -29,7 +29,7 @@ No sorting
 |         | values    |                                                                                                   |                 |                             |              |           |                 |                                    |
 
 Пример входных данных
-{
+`{
     "filters": [
         {
             "fieldName": "isValid",
@@ -37,7 +37,7 @@ No sorting
             "value": "DISABLE"
         }
     ]
-}
+}`
 
 
 
