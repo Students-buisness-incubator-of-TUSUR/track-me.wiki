@@ -9,3 +9,4 @@
 # Создание новой карточки
 ![image](https://github.com/user-attachments/assets/0cf4b885-dac8-4d56-824e-7cab335a8ab5)
 Нумерация в таблица соответствует с нумерацией на макете https://docs.google.com/spreadsheets/d/1zPTxlQsWtECl-CbkIPQMLbwSQV8yzOcLTFiwO6kStoE/edit?gid=0#gid=0
+- Для создания карточки команды используется метод POST api/v1/team-cards
