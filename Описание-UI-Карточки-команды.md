@@ -3,3 +3,5 @@
 
 
 # Создание новой карточки
+![image](https://github.com/user-attachments/assets/0cf4b885-dac8-4d56-824e-7cab335a8ab5)
+
