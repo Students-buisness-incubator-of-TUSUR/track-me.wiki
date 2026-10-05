@@ -83,53 +83,6 @@ feature/* ─PR─▶ develop ─push─▶ build-artifacts(develop) ─▶ depl
 
 ---
 
-## Разовая настройка инфраструктуры
-
-Prod работает **на том же хосте, что и dev**, но как отдельный compose-проект (`-p track-me-prod`)
-с изоляцией контейнеров/сети/volume'ов. Схема доменов — как на dev, поддомены за host-nginx:
-
-| Домен                             | Куда              | Порт на хосте (только 127.0.0.1) |
-|-----------------------------------|-------------------|----------------------------------|
-| `trackme.startup-poligon.com`     | frontend          | `13000`                          |
-| `api.trackme.startup-poligon.com` | gateway           | `18081`                          |
-| `sso.trackme.startup-poligon.com` | SSO (OIDC issuer) | `19000`                          |
-
-Все сервисы на prod работают на Spring-профиле **`production`** (Liquibase только с context `prod` —
-без тестовых пользователей dev; строгие cookie/CORS; Swagger в gateway выключен). Профиль `docker-local`
-на сервере использовать нельзя: в нём issuer зашит на `http://host.docker.internal:9000`.
-
-Чек-лист первого запуска:
-
-1. **DNS:** A-записи `trackme.`, `api.trackme.`, `sso.trackme.startup-poligon.com` → IP сервера.
-2. **TLS:** один сертификат на три имени:
-   ```bash
-   sudo certbot certonly --nginx -d trackme.startup-poligon.com \
-       -d api.trackme.startup-poligon.com -d sso.trackme.startup-poligon.com
-   ```
-3. **Host-nginx:** конфиг [`docker/nginx/host/trackme-prod.conf`](../docker/nginx/host/trackme-prod.conf)
-   (отдельно от `default`, где живёт dev):
-   ```bash
-   sudo cp trackme-prod.conf /etc/nginx/sites-available/trackme-prod
-   sudo ln -s /etc/nginx/sites-available/trackme-prod /etc/nginx/sites-enabled/trackme-prod
-   sudo nginx -t && sudo systemctl reload nginx
-   ```
-4. **Каталог и `.env`:** `mkdir ~/track-me-prod`, положить туда `.env` на основе
-   [`.env.prod.example`](../.env.prod.example), `chmod 600 .env`. Секреты — **отдельные от dev**
-   (`POSTGRES_PASSWORD`, `DB_PASSWORD`, `REDIS_*`, `JWT_SECRET`, свой Telegram-бот). `FRONTEND_IMAGE` —
-   зафиксированный тег. `TRACKME_CLIENT_SECRET` должен соответствовать bcrypt-хешу client-secret в
-   `services/trackme-sso/src/main/resources/application-security.yaml`.
-   `IMAGE_REPO`/`IMAGE_TAG`/`GOOGLE_*`/`YANDEX_*` патчит workflow — вручную не задавать.
-5. **Google/Yandex OAuth:** в консолях провайдеров добавить redirect URI
-   `https://api.trackme.startup-poligon.com/login/oauth2/code/google` и
-   `https://api.trackme.startup-poligon.com/login/oauth2/code/yandex`.
-6. **GitHub:** см. [Настройка GitHub](#настройка-github).
-7. **Первый релиз** по [процедуре](#процедура-релиза).
-8. **Сразу после первого деплоя** сменить пароль пользователя `superadmin` — он создаётся changeset'ом
-   `users-data-1` (context `prod`) с известным хешем пароля.
-
-> Файлы `docker-compose.prod.yaml` и `init_schemas.sql` workflow доставляет сам при каждом деплое.
-> Конфиг host-nginx — нет: при его изменении обновить на сервере вручную.
-
 Ручной запуск/диагностика на сервере (из `~/track-me-prod`):
 
 ```bash
@@ -146,22 +99,6 @@ dcp logs -f trackme-sso
   dev с `sso.trackme.test…`).
 - Нужен ли backend'у `docker.sock` в prod (сейчас примонтирован для паритета с dev).
 - Бэкапы Postgres prod (volume `track-me-prod_postgres_data`) — настроить `pg_dump` по расписанию.
-
----
-
-## Настройка GitHub
-
-- **Environment `production`** (Settings → Environments) с required reviewers — даёт ручной апрув
-  и заодно гарантирует, что к моменту деплоя образы `:vX.Y.Z` уже собраны. **Deployment branches and tags** должны
-  разрешать теги `v*` (Selected branches and tags: `main` + tag `v*`):
-  workflow на событии Release выполняется на ref тега, и режим «Protected branches only» его отклонит.
-- **Branch protection на `main`**: запретить прямой push, требовать PR + зелёные PR-checks.
-- Секреты SSH те же, что у dev (`SBI_SSH_HOST`, `SBI_SSH_USERNAME`, `SBI_SSH_PRIVATE_KEY`) — хост общий.
-- `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `YANDEX_CLIENT_ID`, `YANDEX_CLIENT_SECRET` сейчас заданы на уровне
-  организации (общие с dev) — тогда в эти же OAuth-приложения нужно добавить prod redirect URI. Отдельные
-  prod-приложения задаются одноимёнными секретами окружения `production` (они перекрывают org-level).
-  Прод-специфика живёт в `~/track-me-prod/.env` на сервере.
-- Default-веткой остаётся `develop`.
 
 ---
 
